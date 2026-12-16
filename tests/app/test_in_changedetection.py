@@ -153,7 +153,53 @@ def test_analyses_tab(client, watched, website):
         assert '<a href="#sitemap-analyses">Sitemap Analyses</a>' in page
         part = page.split('<div class="tab-pane-inner" id="sitemap-analyses">')[1]
         assert 'more analyses coming soon!' in part and '<strong>1</strong><span>new in 30 days</span>' in part
-        assert f'{website.url}/&lt;i&gt;new' in part
+        # The pages themselves are loaded when somebody looks
+        assert f'data-from="/diff/{w.uuid}/processor-asset/pages"' in part and '&lt;i&gt;new' not in part
+
+
+def test_list_of_pages(client, watched, website):
+    website.sitemap('/a', '/b?token=abc', *(f'/p{i:02}' for i in range(60)))
+    w = watched()
+
+    def pages(**query):
+        return client.get(url_for('ui.ui_diff.processor_asset', uuid=w.uuid, asset_name='pages', **query))
+    assert pages().status_code == 404, "Nothing is known yet"
+    w.check()
+    website.sitemap('/a', '/b?token=abc', '/"><i>new', *(f'/p{i:02}' for i in range(59)))
+    w.check()
+
+    first = pages().data.decode()
+    assert first.count('<tr style') == 50 and '1–50 of 62' in first and 'page=2' in first
+    assert '/&#34;&gt;&lt;i&gt;new' in first and '<i>new' not in first
+    assert 'token=***' in first and 'abc' not in first
+    assert '>Status<' not in first and 'Check that the pages work</a>' in first, "No page was opened, so there is no status"
+    assert pages(page=2).data.decode().count('<tr style') == 12
+    assert pages(page='x', show='oops').data.decode().count('<tr style') == 50
+
+    removed = pages(show='removed').data.decode()
+    assert removed.count('<tr style') == 1 and '/p59' in removed and 'sp-gone' in removed
+    found = pages(q='p1').data.decode()
+    assert found.count('<tr style') == 10 and 'show=new&amp;q=p1' in found
+    assert 'No address with “&lt;b&gt;” in here' in pages(q='<b>').data.decode()
+    assert client.get(url_for('ui.ui_diff.processor_asset', uuid=w.uuid, asset_name='other')).status_code == 404
+
+
+def test_list_of_pages_tells_which_work(client, watched, website):
+    website.sitemap('/a', '/gone')
+    website.pages['/a'] = 'hello'
+    w = watched(check_urls=True, check_urls_which='all').check()
+    page = client.get(url_for('ui.ui_diff.processor_asset', uuid=w.uuid, asset_name='pages')).data.decode()
+    rows = {name: page.split(f'>/{name}</a>')[1].split('</tr>')[0] for name in ('a', 'gone')}
+    assert 'sp-good' in rows['a'] and 'Works <i>200</i>' in rows['a'] and ' ms' in rows['a']
+    assert 'sp-unsure' in rows['gone'] and '<i>404</i>' in rows['gone']
+    assert 'Check that the pages work</a>' not in page
+
+    # It worked while it was there, that is not its answer now
+    website.sitemap('/gone')
+    w.configure(check_urls=False)
+    w.check()
+    page = client.get(url_for('ui.ui_diff.processor_asset', uuid=w.uuid, asset_name='pages', show='removed')).data.decode()
+    assert '>/a</a>' in page and 'sp-gone' in page and '200' not in page.split('>/a</a>')[1].split('</tr>')[0]
 
 
 def test_settings_page(client, watched, website):

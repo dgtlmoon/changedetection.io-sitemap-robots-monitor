@@ -1,0 +1,66 @@
+{%- set base = url_for('ui.ui_diff.processor_asset', uuid=uuid, asset_name='pages') -%}
+{%- macro to(show_, page_=1) -%}{{ url_for('ui.ui_diff.processor_asset', uuid=uuid, asset_name='pages', show=show_, q=q or none, page=page_ if page_ > 1 else none) }}{%- endmacro -%}
+<div class="sp-bar">
+    <nav class="sp-filter" aria-label="Which pages">
+        {%- for name, label, n in filters %}
+        <a href="{{ to(name) }}" {% if name == show %}aria-current="true"{% endif %}>{{ label }} <b>{{ '{:,}'.format(n) }}</b></a>
+        {%- endfor %}
+    </nav>
+    <form class="sp-search" action="{{ base }}" role="search">
+        <input type="hidden" name="show" value="{{ show }}">
+        <input type="search" name="q" value="{{ q }}" placeholder="Search addresses" aria-label="Search addresses" maxlength="200" autocomplete="off" spellcheck="false">
+    </form>
+</div>
+{% if rows %}
+<table class="sp-table">
+    <thead>
+    <tr>
+        <th>Page{% if host %} <span class="sp-quiet">on {{ host }}</span>{% endif %}</th>
+        {% if with_answers or show == 'removed' %}<th>Status</th>{% endif %}
+        {% if with_answers %}<th class="sp-right">Response</th>{% endif %}
+        {% if with_lastmod %}<th class="sp-right">Last modified</th>{% endif %}
+        <th class="sp-right">{{ {'removed': 'Removed', 'broken': 'Broken since'}.get(show, 'First seen') }}</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for p in rows %}
+    <tr style="--n: {{ loop.index0 if loop.index0 < 20 else 20 }}">
+        <td class="sp-page">
+            {% if p.link %}<a href="{{ p.link }}" target="_blank" rel="noopener noreferrer" title="{{ p.url }}">{{ p.shown }}</a>{% else %}<span title="{{ p.url }}">{{ p.shown }}</span>{% endif %}
+            {% if p.is_new and show != 'new' %}<span class="sp-new">New</span>{% endif %}
+            {% if p.target %}<small>&rarr; {{ p.target }}</small>{% endif %}
+        </td>
+        {% if with_answers or show == 'removed' %}
+        <td><span class="sp-state sp-{{ p.kind }}" {% if p.why %}title="{{ p.why }}"{% endif %}>{{ p.state }}{% if p.last_http_status %} <i>{{ p.last_http_status }}</i>{% endif %}</span></td>
+        {% endif %}
+        {% if with_answers %}<td class="sp-right sp-number" data-label="Response">{{ p.took or '–' }}</td>{% endif %}
+        {% if with_lastmod %}<td class="sp-right sp-number" data-label="Last modified">{{ (p.lastmod or '–')[:10] }}</td>{% endif %}
+        {% set when = p.gone_on if show == 'removed' else p.broken_on if show == 'broken' else p.known_since %}
+        <td class="sp-right sp-quiet" data-label="{{ {'removed': 'Removed', 'broken': 'Broken since'}.get(show, 'First seen') }}">{{ when|format_timestamp_timeago }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+<div class="sp-foot">
+    <span class="sp-quiet">{{ '{:,}'.format(first) }}–{{ '{:,}'.format(last) }} of {{ '{:,}'.format(total) }}{% if more_than_counted %}+{% endif %}</span>
+    {% if parts > 1 %}
+    <nav aria-label="Pages of this list">
+        {% if number > 1 %}<a href="{{ to(show, number - 1) }}" rel="prev">&larr; Previous</a>{% endif %}
+        <span class="sp-quiet">{{ '{:,}'.format(number) }} / {{ '{:,}'.format(parts) }}</span>
+        {% if number < parts %}<a href="{{ to(show, number + 1) }}" rel="next">Next &rarr;</a>{% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% else %}
+<p class="sp-empty">
+    {%- if q %}No address with “{{ q }}” in here.
+    {%- elif show == 'new' %}No new pages in the last 30 days.
+    {%- elif show == 'removed' %}No page was removed since we started.
+    {%- elif show == 'broken' and opens_pages %}All pages that were opened work.
+    {%- elif show == 'broken' %}The pages are not opened, so this is not known.
+    {%- else %}No pages.{% endif -%}
+</p>
+{% endif %}
+{% if not opens_pages %}
+<p class="sp-hint">Want to see which pages work? Switch on <a href="{{ url_for('ui.ui_edit.edit_page', uuid=uuid) }}#extras_tab">Check that the pages work</a>.</p>
+{% endif %}

@@ -1,11 +1,63 @@
 <style>
-    #sitemap-analyses .numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.8rem; margin: 1rem 0 1.5rem; }
-    #sitemap-analyses .numbers div { padding: 0.9rem 1rem; border: 1px solid var(--color-border-table-cell, #ddd); border-radius: 8px; }
-    #sitemap-analyses .numbers strong { display: block; font-size: 1.7rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
-    #sitemap-analyses .numbers span, #sitemap-analyses .when { opacity: 0.7; font-size: 0.85rem; }
-    #sitemap-analyses h3 { margin: 1.4rem 0 0.4rem; }
+    #sitemap-analyses { --sp-line: color-mix(in srgb, var(--color-text) 11%, transparent); --sp-soft: color-mix(in srgb, var(--color-text) 5%, transparent); --sp-quiet: color-mix(in srgb, var(--color-text) 66%, transparent); --sp-good: #12a150; --sp-bad: #e5484d; --sp-unsure: #e08a00; --sp-moved: #3b82f6; }
+    #sitemap-analyses .numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); margin: 1.2rem 0 2rem; border: 1px solid var(--sp-line); border-radius: 14px; overflow: hidden; }
+    #sitemap-analyses .numbers div { padding: 0.9rem 0.95rem; box-shadow: 1px 0 0 var(--sp-line), 0 1px 0 var(--sp-line); }
+    #sitemap-analyses .numbers strong { display: block; font-size: 1.65rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.25; font-variant-numeric: tabular-nums; }
+    #sitemap-analyses .numbers span, #sitemap-analyses .when { color: var(--sp-quiet); font-size: 0.82rem; }
+    #sitemap-analyses h3 { margin: 2rem 0 0.7rem; font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; }
     #sitemap-analyses ul { margin: 0; padding: 0; list-style: none; }
     #sitemap-analyses li { padding: 0.3rem 0; overflow-wrap: anywhere; }
+
+    #sitemap-pages { min-height: 12rem; transition: opacity 0.15s; }
+    #sitemap-pages[aria-busy="true"]:not(:empty) { opacity: 0.5; }
+    #sitemap-pages:empty { border-radius: 14px; background: repeating-linear-gradient(var(--sp-soft) 0 1.1rem, transparent 1.1rem 2.7rem); animation: sp-wait 1.1s ease-in-out infinite alternate; }
+    #sitemap-pages a { text-decoration: none; }
+    #sitemap-pages a:focus-visible, #sitemap-pages input:focus-visible { outline: 2px solid var(--sp-moved); outline-offset: 2px; }
+    .sp-bar { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; justify-content: space-between; margin-bottom: 0.6rem; }
+    .sp-filter { display: inline-flex; max-width: 100%; overflow-x: auto; padding: 3px; border-radius: 11px; background: var(--sp-soft); }
+    #sitemap-pages .sp-filter a { padding: 0.38rem 0.8rem; border-radius: 8px; color: var(--sp-quiet); font-size: 0.87rem; white-space: nowrap; transition: color 0.15s, background 0.15s; }
+    #sitemap-pages .sp-filter a:hover { color: var(--color-text); }
+    #sitemap-pages .sp-filter a[aria-current] { background: var(--color-background); color: var(--color-text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+    .sp-filter b { margin-left: 0.2rem; font-weight: 500; opacity: 0.6; font-variant-numeric: tabular-nums; }
+    #sitemap-pages .sp-search { margin: 0; flex: 0 1 17rem; }
+    #sitemap-pages .sp-search input[type=search] { width: 100%; margin: 0; padding: 0.5rem 0.85rem; border: 1px solid var(--sp-line); border-radius: 10px; background: transparent; box-shadow: none; color: var(--color-text); font-size: 0.87rem; }
+    #sitemap-pages .sp-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    .sp-table th { padding: 0.65rem 0.7rem; color: var(--sp-quiet); font-size: 0.78rem; font-weight: 500; text-align: left; white-space: nowrap; }
+    .sp-table td { padding: 0.68rem 0.7rem; border-top: 1px solid var(--sp-line); white-space: nowrap; vertical-align: middle; }
+    .sp-table th:first-child, .sp-table td:first-child { padding-left: 0.4rem; }
+    .sp-table tbody tr { animation: sp-in 0.28s calc(var(--n) * 12ms) both cubic-bezier(0.2, 0.7, 0.3, 1); transition: background 0.12s; }
+    .sp-table tbody tr:hover { background: var(--sp-soft); }
+    .sp-table td.sp-page { width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }
+    #sitemap-pages .sp-page a { color: var(--color-text); }
+    #sitemap-pages .sp-page a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .sp-page small { display: block; color: var(--sp-quiet); font-size: 0.82rem; }
+    .sp-new { margin-left: 0.35rem; padding: 0.08rem 0.42rem; border-radius: 6px; background: color-mix(in srgb, var(--sp-good) 14%, transparent); color: color-mix(in srgb, var(--sp-good) 72%, var(--color-text)); font-size: 0.72rem; font-weight: 600; }
+    .sp-right, .sp-table th.sp-right { text-align: right; }
+    .sp-number { font-variant-numeric: tabular-nums; }
+    .sp-quiet { color: var(--sp-quiet); font-weight: 400; }
+    .sp-state { display: inline-flex; align-items: center; gap: 0.45rem; --c: var(--sp-quiet); }
+    .sp-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
+    .sp-state i { color: var(--sp-quiet); font-style: normal; font-variant-numeric: tabular-nums; }
+    .sp-good { --c: var(--sp-good); } .sp-bad { --c: var(--sp-bad); } .sp-unsure { --c: var(--sp-unsure); } .sp-moved { --c: var(--sp-moved); }
+    .sp-none::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--sp-quiet); }
+    .sp-foot { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; justify-content: space-between; padding: 0.9rem 0.4rem 0; border-top: 1px solid var(--sp-line); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+    .sp-foot nav { display: flex; gap: 0.9rem; align-items: center; }
+    #sitemap-pages .sp-foot a { padding: 0.4rem 0.8rem; border: 1px solid var(--sp-line); border-radius: 9px; color: var(--color-text); }
+    #sitemap-pages .sp-foot a:hover { background: var(--sp-soft); }
+    .sp-empty { padding: 3rem 1rem; text-align: center; color: var(--sp-quiet); }
+    .sp-hint { margin-top: 1.1rem; color: var(--sp-quiet); font-size: 0.85rem; }
+    @keyframes sp-in { from { opacity: 0; transform: translateY(5px); } }
+    @keyframes sp-wait { to { opacity: 0.45; } }
+    @media (max-width: 760px) {
+        .sp-table thead { display: none; }
+        .sp-table, .sp-table tbody { display: block; }
+        .sp-table tr { display: flex; flex-wrap: wrap; gap: 0.15rem 1rem; padding: 0.7rem 0.2rem; border-top: 1px solid var(--sp-line); }
+        .sp-table td, .sp-table td:first-child { padding: 0; border: 0; text-align: left; font-size: 0.84rem; }
+        .sp-table td.sp-page { flex: 1 0 100%; font-size: 0.93rem; }
+        .sp-table td[data-label]::before { content: attr(data-label) " "; color: var(--sp-quiet); }
+        #sitemap-pages .sp-search { flex: 1 0 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) { #sitemap-pages, #sitemap-pages * { animation: none !important; transition: none !important; } }
 </style>
 <div class="tip">Note: this is a placeholder, more analyses coming soon!</div>
 {% if not stats %}
@@ -17,20 +69,69 @@
         <div><strong>{{ '{:,}'.format(stats.month.removed) }}</strong><span>removed in {{ stats.days }} days</span></div>
         <div><strong>{{ '{:,}'.format(stats.month.moved) }}</strong><span>moved in {{ stats.days }} days</span></div>
         <div><strong>{{ '{:,}'.format(stats.files) }}</strong><span>sitemap files</span></div>
-        <div><strong>{{ stats.robots_versions }}</strong><span>{{ 'version' if stats.robots_versions == 1 else 'versions' }} of robots.txt seen</span></div>
-        {% if stats.broken %}<div><strong>{{ '{:,}'.format(stats.broken) }}</strong><span>pages that don't work</span></div>{% endif %}
+        <div><strong>{{ stats.robots_versions }}</strong><span>robots.txt {{ 'version' if stats.robots_versions == 1 else 'versions' }}</span></div>
     </div>
     {% if stats.problems %}
     <h3>Open problems</h3>
     <ul>{% for p in stats.problems %}<li><strong>{{ p.severity }}</strong> {{ p.text }} <span class="when">since {{ p.since|format_timestamp_timeago }}</span></li>{% endfor %}</ul>
     {% endif %}
-    {% if stats.newest %}
-    <h3>Newest pages</h3>
-    <ul>{% for p in stats.newest %}<li>{{ p.url }} <span class="when">{{ p.time|format_timestamp_timeago }}</span></li>{% endfor %}</ul>
-    {% endif %}
-    {% if stats.gone %}
-    <h3>Last removed</h3>
-    <ul>{% for p in stats.gone %}<li>{{ p.url }}{% if p.moved_to %} &rarr; {{ p.moved_to }}{% endif %} <span class="when">{{ p.time|format_timestamp_timeago }}</span></li>{% endfor %}</ul>
-    {% endif %}
+    <h3>Pages</h3>
+    <div id="sitemap-pages" data-from="{{ url_for('ui.ui_diff.processor_asset', uuid=uuid, asset_name='pages') }}" aria-live="polite"></div>
     <p class="when">Watched since {{ stats.since|format_timestamp_timeago }}</p>
+    <script>
+    (() => {
+        const list = document.getElementById('sitemap-pages');
+        let latest = 0, typing;
+
+        async function load(address) {
+            const mine = ++latest;
+            list.setAttribute('aria-busy', 'true');
+            let html = '';
+            try {
+                const answer = await fetch(address, {credentials: 'same-origin'});
+                // Sent to the login page: it is an answer too, but not ours
+                if (answer.ok && !answer.redirected) html = await answer.text();
+            } catch (e) { /* No connection, said below */ }
+            if (mine !== latest) return;
+            const field = list.querySelector('input[type=search]'), typed = field && field === document.activeElement ? field.value : null;
+            if (html) {
+                list.innerHTML = html;
+            } else {
+                list.innerHTML = '<p class="sp-empty">Could not load the pages. <a href="">Try again</a></p>';
+                list.querySelector('a').href = address;
+            }
+            list.removeAttribute('aria-busy');
+            const next = list.querySelector('input[type=search]');
+            if (next && typed !== null) {
+                next.value = typed;
+                next.focus();
+                next.setSelectionRange(typed.length, typed.length);
+            }
+        }
+        function search(form) {
+            clearTimeout(typing);
+            load(form.action + '?' + new URLSearchParams(new FormData(form)));
+        }
+        list.addEventListener('click', e => {
+            const link = e.target.closest('a');
+            if (!link || link.target || !link.href.includes(list.dataset.from) || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            e.preventDefault();
+            clearTimeout(typing);
+            load(link.href);
+            if (link.closest('.sp-foot')) list.previousElementSibling.scrollIntoView({block: 'center'});
+        });
+        list.addEventListener('submit', e => { e.preventDefault(); search(e.target); });
+        list.addEventListener('input', e => {
+            clearTimeout(typing);
+            typing = setTimeout(() => search(e.target.form), 250);
+        });
+        // Only when somebody looks at this tab
+        new IntersectionObserver((seen, observer) => {
+            if (seen.some(s => s.isIntersecting)) {
+                observer.disconnect();
+                load(list.dataset.from);
+            }
+        }).observe(list);
+    })();
+    </script>
 {% endif %}

@@ -42,11 +42,7 @@ def _stats(db, now):
         'since': db.execute('SELECT min(time) FROM report_run').fetchone()[0],
         'total': latest['total'], 'files': latest['files'],
         'month': dict(month),
-        'broken': db.execute('SELECT count(*) FROM page WHERE fails >= 2 AND fails > 0 AND gone_on IS NULL').fetchone()[0],
         'robots_versions': db.execute('SELECT count(*) FROM robots_txt').fetchone()[0],
-        'newest': [dict(r) for r in db.execute('SELECT url, appeared_on AS time FROM page WHERE appeared_on IS NOT NULL AND gone_on IS NULL '
-                                               'ORDER BY appeared_on DESC, url LIMIT 5')],
-        'gone': [dict(r) for r in db.execute('SELECT url, gone_on AS time, moved_to FROM page WHERE gone_on IS NOT NULL ORDER BY gone_on DESC, url LIMIT 5')],
         'problems': [dict(r) for r in db.execute('SELECT severity, count AS n, text, example, since FROM problem WHERE solved_on IS NULL ORDER BY since, key')],
     }
 
@@ -57,7 +53,5 @@ def tab(watch):
 
     found = stats(watch.data_dir)
     if found:
-        for page in found['newest'] + found['gone']:
-            page.update(url=mask(page['url']), moved_to=page.get('moved_to') and mask(page['moved_to']))
         found['problems'] = [{'severity': p['severity'], 'since': p['since'], 'text': mask(problem_text(p))} for p in found['problems']]
     return {'id': 'sitemap-analyses', 'label': 'Sitemap Analyses', 'template': f'{PROCESSOR_NAME}/analyses.html', 'context': {'stats': found}}

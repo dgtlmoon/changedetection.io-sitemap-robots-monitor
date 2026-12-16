@@ -1,7 +1,7 @@
 """What is remembered of a site, for later"""
 import pytest
 
-from changedetectionio_sitemap_robots_monitor import analyses, store
+from changedetectionio_sitemap_robots_monitor import analyses, pages, store
 from fake_site import HOST, Site, changes, index, saved, urlset
 
 DAY = 86400
@@ -131,8 +131,6 @@ def test_analyses(tmp_path):
     h.ask('VACUUM INTO ?', path)
     found = analyses.stats(tmp_path, now=4 * DAY)
     assert (found['total'], found['since'], found['robots_versions'], found['month']) == (4, DAY, 1, {'new': 2, 'removed': 0, 'moved': 1})
-    assert found['gone'] == [{'url': f'{HOST}/about', 'time': 3 * DAY, 'moved_to': f'{HOST}/company/about'}]
-    assert [p['url'] for p in found['newest']] == [f'{HOST}/company/about', 'https://other.net/?token=abc', f'{HOST}/new']
     assert {p['severity'] for p in found['problems']} == {'security', 'warning'}
 
     class FakeWatch:
@@ -150,6 +148,46 @@ def test_no_analyses_without_or_with_a_broken_database(tmp_path):
 def test_analyses_never_read_all_pages():
     h = History().check('/a')
     for sql in ('SELECT count(*) FROM page WHERE fails >= 2 AND fails > 0 AND gone_on IS NULL',
-                'SELECT url FROM page WHERE appeared_on IS NOT NULL AND gone_on IS NULL ORDER BY appeared_on DESC, url LIMIT 5',
-                'SELECT url FROM page WHERE gone_on IS NOT NULL ORDER BY gone_on DESC, url LIMIT 5'):
-        assert 'INDEX page_' in str(h.ask(f'EXPLAIN QUERY PLAN {sql}')), sql
+                *(f'SELECT url FROM page WHERE {where} ORDER BY {order} LIMIT 50' for name, (_, where, order) in pages.SHOW.items() if name != 'all')):
+        assert 'INDEX page_' in str(h.known['store'].db.execute(f'EXPLAIN QUERY PLAN {sql}', {'since': 1} if ':since' in sql else {}).fetchall()), sql
+
+
+def test_list_of_pages():
+    h = History().check('/a', '/about').check('/a', '/about', '/new').check('/a', '/new', '/company/about', '/b?token=abc')
+    db = h.known['store'].db
+
+    def urls(**kwargs):
+        return [p['url'].removeprefix(HOST) for p in pages.find(db, now=4 * DAY, **kwargs)['rows']]
+    assert urls() == ['/a', '/b?token=abc', '/company/about', '/new']
+    assert urls(show='new') == ['/b?token=abc', '/company/about', '/new'] and urls(show='removed') == ['/about'] and urls(show='broken') == []
+    assert pages.find(db, now=4 * DAY)['counts'] == {'all': 4, 'new': 3, 'broken': 0, 'removed': 1}
+    assert pages.find(db, now=90 * DAY)['counts']['new'] == 0
+
+    assert urls(search='ABOUT') == ['/company/about'] and urls(search='about', show='removed') == ['/about']
+    assert urls(search='%') == urls(search='_') == urls(search="'") == [], "Only text, not a pattern"
+    assert urls(search='token') == ['/b?token=abc'] and urls(search='token=a') == [], "A secret can't be guessed by searching"
+
+
+def test_list_of_pages_in_parts(monkeypatch):
+    db = History().check(*(f'/p{i:03}' for i in range(120))).known['store'].db
+    first, last = pages.find(db), pages.find(db, number=3)
+    assert (len(first['rows']), first['parts'], first['total']) == (50, 3, 120) and first['rows'][0]['url'] == f'{HOST}/p000'
+    assert [p['url'] for p in last['rows']] == [f'{HOST}/p{i}' for i in range(100, 120)]
+    assert pages.find(db, number=99)['number'] == 3 and pages.find(db, number=0)['number'] == 1
+    monkeypatch.setattr(pages, 'MAX_FOUND', 70)
+    found = pages.find(db, search='/p')
+    assert found['total'] == 70 and found['more_than_counted']
+
+
+@pytest.mark.parametrize('known, expected', [
+    ({}, ('none', 'Not opened yet')),
+    ({'checked_on': 1, 'last_http_status': 200}, ('good', 'Works')),
+    ({'checked_on': 1, 'redirects_to': '/x'}, ('moved', 'Redirects')),
+    ({'checked_on': 1, 'fails': 1, 'error': 'not found (404)'}, ('unsure', 'Trying again')),
+    ({'checked_on': 1, 'fails': 2, 'error': 'not found (404)'}, ('bad', 'Not working')),
+    ({'checked_on': 1, 'error': 'access was blocked (403)'}, ('unsure', 'Blocked us')),
+    ({'checked_on': 1, 'gone_on': 2, 'fails': 2}, ('gone', 'Removed')),
+    ({'gone_on': 2, 'moved_to': '/x'}, ('moved', 'Moved')),
+])
+def test_state_of_a_page(known, expected):
+    assert pages.state_of({'gone_on': None, 'moved_to': None, 'fails': 0, 'checked_on': None, 'error': None, 'redirects_to': None, **known}) == expected

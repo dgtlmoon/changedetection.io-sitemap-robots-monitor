@@ -93,11 +93,12 @@ Each watched site has a **Sitemap Analyses** tab, next to its history and its pr
 
 - **How large the site is now**, in pages and sitemap files
 - **How it moved in the last 30 days:** pages added, removed and moved
-- **The newest pages and the last removed ones**, each with when that was, and where a moved page went
+- **Every page of the site in one list:** search it, or show only the new, the removed or the broken ones. With when we saw it first, when it was last modified and
+  where a moved page went. When you let it check the pages, also if each one works, its HTTP status (200, 404, 500..) and how fast the server answered
 - **Open problems**, and since when
 - **How many versions of robots.txt** there have been
 
-<img src="https://raw.githubusercontent.com/dgtlmoon/changedetection.io-sitemap-robots-monitor/master/docs/analyses.webp" alt="Sitemap analysis: number of pages, new, removed and moved pages in 30 days, and the newest pages" width="100%">
+<img src="https://raw.githubusercontent.com/dgtlmoon/changedetection.io-sitemap-robots-monitor/master/docs/analyses.webp" alt="Sitemap analysis: all URLs of a website in one list with their HTTP status, 404 errors, redirects, response time and last modified date" width="100%">
 
 This is the beginning, more analyses are coming. They will have something to work with: from the first check, the plugin records when each page appeared,
 disappeared, moved or came back. **So the sooner you start, the more there is to see.**

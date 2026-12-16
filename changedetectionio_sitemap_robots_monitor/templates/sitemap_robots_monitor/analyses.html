@@ -1,0 +1,36 @@
+<style>
+    #sitemap-analyses .numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.8rem; margin: 1rem 0 1.5rem; }
+    #sitemap-analyses .numbers div { padding: 0.9rem 1rem; border: 1px solid var(--color-border-table-cell, #ddd); border-radius: 8px; }
+    #sitemap-analyses .numbers strong { display: block; font-size: 1.7rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    #sitemap-analyses .numbers span, #sitemap-analyses .when { opacity: 0.7; font-size: 0.85rem; }
+    #sitemap-analyses h3 { margin: 1.4rem 0 0.4rem; }
+    #sitemap-analyses ul { margin: 0; padding: 0; list-style: none; }
+    #sitemap-analyses li { padding: 0.3rem 0; overflow-wrap: anywhere; }
+</style>
+<div class="tip">Note: this is a placeholder, more analyses coming soon!</div>
+{% if not stats %}
+    <p>Nothing to show yet, the sitemaps have to be read completely once.</p>
+{% else %}
+    <div class="numbers">
+        <div><strong>{{ '{:,}'.format(stats.total) }}</strong><span>pages now</span></div>
+        <div><strong>{{ '{:,}'.format(stats.month.new) }}</strong><span>new in {{ stats.days }} days</span></div>
+        <div><strong>{{ '{:,}'.format(stats.month.removed) }}</strong><span>removed in {{ stats.days }} days</span></div>
+        <div><strong>{{ '{:,}'.format(stats.month.moved) }}</strong><span>moved in {{ stats.days }} days</span></div>
+        <div><strong>{{ '{:,}'.format(stats.files) }}</strong><span>sitemap files</span></div>
+        <div><strong>{{ stats.robots_versions }}</strong><span>{{ 'version' if stats.robots_versions == 1 else 'versions' }} of robots.txt seen</span></div>
+        {% if stats.broken %}<div><strong>{{ '{:,}'.format(stats.broken) }}</strong><span>pages that don't work</span></div>{% endif %}
+    </div>
+    {% if stats.problems %}
+    <h3>Open problems</h3>
+    <ul>{% for p in stats.problems %}<li><strong>{{ p.severity }}</strong> {{ p.text }} <span class="when">since {{ p.since|format_timestamp_timeago }}</span></li>{% endfor %}</ul>
+    {% endif %}
+    {% if stats.newest %}
+    <h3>Newest pages</h3>
+    <ul>{% for p in stats.newest %}<li>{{ p.url }} <span class="when">{{ p.time|format_timestamp_timeago }}</span></li>{% endfor %}</ul>
+    {% endif %}
+    {% if stats.gone %}
+    <h3>Last removed</h3>
+    <ul>{% for p in stats.gone %}<li>{{ p.url }}{% if p.moved_to %} &rarr; {{ p.moved_to }}{% endif %} <span class="when">{{ p.time|format_timestamp_timeago }}</span></li>{% endfor %}</ul>
+    {% endif %}
+    <p class="when">Watched since {{ stats.since|format_timestamp_timeago }}</p>
+{% endif %}

@@ -1,0 +1,61 @@
+{% from '_helpers.html' import render_field, render_checkbox_field %}
+<fieldset>
+    <legend>What to watch</legend>
+    <div class="pure-control-group">
+        <span class="pure-form-message-inline">
+            The URL of this watch can be the website (<code>https://example.com</code>, the sitemaps are found by themselves), one sitemap, or a
+            <code>robots.txt</code>.
+        </span>
+    </div>
+    <div class="pure-control-group">
+        {{ render_field(form.processor_config_include) }}
+        {{ render_field(form.processor_config_exclude) }}
+        <span class="pure-form-message-inline">One on each line, part of the address is enough. <code>*</code> is anything, or use a <code>/regular expression/</code>.
+            Empty is the whole site. Changing these makes a new starting point.</span>
+    </div>
+    <div class="pure-control-group inline-radio">{{ render_checkbox_field(form.processor_config_ignore_query) }}</div>
+</fieldset>
+<fieldset>
+    <legend>What to tell you</legend>
+    <div class="pure-control-group">
+        <span class="pure-form-message-inline">New, removed and moved pages are always in the report. The order of the pages in the sitemap never matters.</span>
+    </div>
+    <div class="pure-control-group inline-radio">{{ render_checkbox_field(form.processor_config_track_robots) }}</div>
+    <div class="pure-control-group inline-radio">{{ render_checkbox_field(form.processor_config_track_problems) }}</div>
+    <div class="pure-control-group inline-radio">{{ render_checkbox_field(form.processor_config_track_lastmod) }}</div>
+    <div class="pure-control-group">
+        {{ render_field(form.processor_config_max_changes) }}
+        <span class="pure-form-message-inline">Security warnings come first, then problems, removed, moved and new pages. 0 shows only the numbers.</span>
+    </div>
+    <div class="pure-control-group">
+        {{ render_field(form.processor_config_confirm_drop_percent) }}
+        <span class="pure-form-message-inline">A sitemap that is half empty for a minute is no reason to wake you up. 0 tells you immediately.</span>
+    </div>
+</fieldset>
+<fieldset>
+    <legend>Do the pages work?</legend>
+    <div class="pure-control-group inline-radio">{{ render_field(form.processor_config_check_urls) }}</div>
+    <div class="pure-control-group inline-radio">
+        {{ render_checkbox_field(form.processor_config_check_urls_plain) }}
+        <span class="pure-form-message-inline">
+            * This may result in 403/access denied, and/or you should whitelist the IP in your Cloudflare WAF.<br>
+            Switch it off to open the pages with the fetch method of this watch, such as Chrome, see the <i>Request</i> tab. A browser needs several
+            seconds for each page, so it takes a lot longer. The proxy of this watch is always used.
+        </span>
+    </div>
+    <div class="pure-control-group">
+        {{ render_field(form.processor_config_check_urls_max) }}
+        <span class="pure-form-message-inline">
+            Off by default. Opening many pages in a short time can get changedetection.io blocked by Cloudflare or another bot protection, and then the
+            sitemap can't be read either. New and removed pages are enough to find most problems. If it is your own site, allow the address of your
+            changedetection.io in the firewall before you check more.<br>
+            What is left goes on by itself about a minute later, until all had their turn. It never has more pages open at the same time than
+            changedetection.io has workers (<i>Settings</i>). With 200 in one go, 50,000 pages take about 7 hours.
+        </span>
+    </div>
+    <div class="pure-control-group inline-radio">
+        {{ render_field(form.processor_config_check_urls_report) }}
+        <span class="pure-form-message-inline">Every report is a notification, so on a large site choose the second one to get only one. When the sitemap changes there is a report anyway, and what was
+            found until then is in it.</span>
+    </div>
+</fieldset>

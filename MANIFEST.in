@@ -1,0 +1,2 @@
+include LICENSE README.md
+recursive-include changedetectionio_sitemap_robots_monitor/templates *.html

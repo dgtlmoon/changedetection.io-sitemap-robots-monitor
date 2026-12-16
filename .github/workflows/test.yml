@@ -1,0 +1,108 @@
+name: Tests
+
+# Nothing tells this repository when changedetection.io changes something that the plugin uses, so this also runs every day.
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 5 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - run: pipx run ruff check --output-format=github .
+
+  unit:
+    # Reading sitemaps and robots.txt, the rounds, the comparison and the database. Without changedetection.io
+    name: unit (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      # lxml and loguru are from changedetection.io
+      - run: pip install . loguru lxml pytest
+      - run: pytest -p no:cacheprovider tests/unit
+
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - run: pipx run build
+      - run: pipx run twine check --strict dist/*
+      - name: Everything is in the package
+        run: |
+          python3 - <<'PY'
+          import glob, pathlib, zipfile
+          there = set(zipfile.ZipFile(glob.glob('dist/*.whl')[0]).namelist())
+          need = {str(p) for p in pathlib.Path('changedetectionio_sitemap_robots_monitor').rglob('*') if p.suffix in ('.py', '.html')}
+          assert need and not need - there, f"Missing: {need - there}"
+          assert not [n for n in there if n.startswith('tests')], "tests are in the package"
+          PY
+
+  app:
+    # The way a user installs it, in the real image of changedetection.io
+    name: changedetection.io:${{ matrix.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: [dev, latest]
+    env:
+      CDIO_IMAGE: dgtlmoon/changedetection.io:${{ matrix.tag }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Get the image
+        id: image
+        run: |
+          docker pull -q "$CDIO_IMAGE"
+          docker image inspect "$CDIO_IMAGE" --format 'Image {{index .RepoDigests 0}}, created {{.Created}}'
+          # A copy is mounted, pip builds in the directory it is given
+          cp -r "$GITHUB_WORKSPACE" /tmp/plugin
+          # The plugin needs changedetection.io 0.71.4, until that is the newest release there is nothing to test in :latest
+          if docker run --rm --entrypoint grep "$CDIO_IMAGE" -q 'def watch_history_tabs' /app/changedetectionio/pluggy_interface.py; then
+            echo "supported=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ matrix.tag }}" = latest ]; then
+            echo "::warning::changedetection.io:latest is older than 0.71.4, not tested"
+          else
+            echo "::error::changedetection.io:${{ matrix.tag }} has no watch_history_tabs hook"; exit 1
+          fi
+
+      - name: Installing the plugin leaves changedetection.io's packages as they were
+        if: steps.image.outputs.supported == 'true'
+        run: |
+          docker run --rm --entrypoint pip3 "$CDIO_IMAGE" freeze 2>/dev/null | grep -E '^[A-Za-z0-9_.-]+==' | LC_ALL=C sort > before.txt
+          docker run --rm -v /tmp/plugin:/plugin -v "$PWD:/out" -e EXTRA_PACKAGES=/plugin "$CDIO_IMAGE" \
+            bash -c 'pip3 freeze 2>/dev/null > /out/all.txt; pip3 check'
+          grep -E '^[A-Za-z0-9_.-]+==' all.txt | LC_ALL=C sort > after.txt
+          changed=$(LC_ALL=C comm -23 before.txt after.txt)
+          if [ -n "$changed" ]; then echo "::error::Other version or gone: $changed"; exit 1; fi
+
+      - name: The plugin's tests in the app
+        if: steps.image.outputs.supported == 'true'
+        run: |
+          docker run --rm -v /tmp/plugin:/plugin -e EXTRA_PACKAGES=/plugin "$CDIO_IMAGE" \
+            bash -c 'cd /plugin && export PYTHONPATH="/app:$PYTHONPATH" && pytest -q -W ignore -p no:cacheprovider tests/unit && pytest -v -W ignore -p no:cacheprovider -p changedetectionio.tests.conftest tests/app'

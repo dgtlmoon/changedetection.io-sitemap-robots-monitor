@@ -14,7 +14,8 @@ DEFAULTS = {
     'track_robots': True,
     'track_problems': True,
     'confirm_drop_percent': 30,
-    'check_urls': 'off',        # off, changed, rolling, all
+    'check_urls': False,        # Open the pages? Never by default
+    'check_urls_which': 'changed',  # changed, rolling, all
     'check_urls_max': 20,
     'check_urls_report': 'batch',  # batch, end
     'check_urls_plain': True,   # False: with the fetch method of the watch, so maybe a browser
@@ -23,6 +24,11 @@ DEFAULTS = {
 
 def with_defaults(saved):
     return {key: default if (saved or {}).get(key) is None else saved[key] for key, default in DEFAULTS.items()}
+
+
+def check_mode(settings):
+    """Which pages to open: off, changed, rolling or all"""
+    return settings['check_urls_which'] if settings['check_urls'] is True else 'off'
 
 
 def _from_env(name, default):

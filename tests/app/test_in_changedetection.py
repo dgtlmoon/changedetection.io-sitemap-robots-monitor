@@ -4,6 +4,7 @@
 """
 import json
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -163,7 +164,7 @@ def test_settings_page(client, watched, website):
 
     form = {'url': website.url, 'tags': '', 'headers': '', 'fetch_backend': 'html_requests', 'time_between_check_use_default': 'y', 'processor': PROCESSOR_NAME,
             'processor_config_max_changes': '7', 'processor_config_include': '/blog/*\r\n/shop/', 'processor_config_exclude': '', 'processor_config_confirm_drop_percent': '30',
-            'processor_config_check_urls': 'changed', 'processor_config_check_urls_max': '5'}
+            'processor_config_check_urls': 'y', 'processor_config_check_urls_which': 'changed', 'processor_config_check_urls_max': '5'}
     res = client.post(url_for('ui.ui_edit.edit_page', uuid=w.uuid), data=form, follow_redirects=True)
     assert b'Updated watch.' in res.data
     with open(os.path.join(w.watch.data_dir, f'{PROCESSOR_NAME}.json')) as f:
@@ -292,7 +293,7 @@ def test_pages_are_opened_only_when_asked_to(client, watched, website, monkeypat
     website.sitemap('/a', '/new')
     w.check()
     assert '/new' not in website.asked
-    w.configure(check_urls='changed')
+    w.configure(check_urls=True)
     website.sitemap('/new')
     report = w.check().reports()[-1]
     assert f'removed  {website.url}/a  (deleted, 404)' in report
@@ -368,7 +369,7 @@ def test_pages_are_opened_with_the_proxy_and_when_asked_to_the_browser_of_the_wa
     opened, proxy_url = browser_and_proxy
     website.sitemap('/a')
     website.pages['/new'] = 'x'
-    w = watched(check_urls='changed', **config)
+    w = watched(check_urls=True, **config)
     w.watch.update({'fetch_backend': 'html_stand_in_browser', 'proxy': 'p1'})
     w.check()
     website.sitemap('/a', '/new')
@@ -385,7 +386,6 @@ def test_pages_are_opened_with_the_proxy_and_when_asked_to_the_browser_of_the_wa
 
 
 def test_plain_requests_for_pages_is_on_until_it_is_switched_off(client, watched, website):
-    import re
     w = watched()
     edit = url_for('ui.ui_edit.edit_page', uuid=w.uuid)
 
@@ -397,7 +397,7 @@ def test_plain_requests_for_pages_is_on_until_it_is_switched_off(client, watched
     assert 'checked' in box()
     # A checkbox that is not set isn't sent
     res = client.post(edit, data={'url': website.url, 'processor': PROCESSOR_NAME, 'fetch_backend': 'system', 'time_between_check_use_default': 'y',
-                                  'processor_config_check_urls': 'changed', 'processor_config_check_urls_max': '5'}, follow_redirects=True)
+                                  'processor_config_check_urls': 'y', 'processor_config_check_urls_which': 'changed', 'processor_config_check_urls_max': '5'}, follow_redirects=True)
     assert b'Updated watch' in res.data
     assert 'checked' not in box()
 
@@ -411,7 +411,7 @@ def test_batches_go_on_by_themselves_with_one_report_or_one_for_each(client, wat
     monkeypatch.setattr(checks, 'RETRY_AFTER', 0)
     website.sitemap('/a', '/b', '/c', '/d')
     website.pages['/a'] = 'x'
-    w = watched(check_urls='all', check_urls_max=2, **({'check_urls_report': when} if when else {}))
+    w = watched(check_urls=True, check_urls_which='all', check_urls_max=2, **({'check_urls_report': when} if when else {}))
     w.check()
     assert len(w.reports()) == 1 and ' of 4 ' not in w.reports()[0]
     sitemap_reads = website.asked.count('/sitemap.xml')
@@ -439,6 +439,18 @@ def test_batches_go_on_by_themselves_with_one_report_or_one_for_each(client, wat
     # A person who clicks on "Recheck" means the sitemap
     w.check()
     assert website.asked.count('/sitemap.xml') == sitemap_reads + 1
+
+
+def test_no_page_is_opened_unless_the_box_is_ticked(client, watched, website):
+    website.sitemap('/a')
+    w = watched(check_urls_which='all').check()
+    website.sitemap('/a', '/b')
+    w.check()
+    assert set(website.asked) == {'/robots.txt', '/sitemap.xml'} and not status.get(w.watch)['open']
+    page = client.get(url_for('ui.ui_edit.edit_page', uuid=w.uuid)).data.decode()
+    assert 'Sitemap & Robots.txt</a>' in page and 'no page of the site is ever opened' in page
+    box = re.search(r'<input[^>]*name="processor_config_check_urls"[^>]*>', page)[0]
+    assert 'type="checkbox"' in box and 'checked' not in box
 
 
 def test_headers_of_the_watch_are_sent(client, watched, website):

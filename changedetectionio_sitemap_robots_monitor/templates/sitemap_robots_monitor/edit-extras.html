@@ -32,30 +32,49 @@
         <span class="pure-form-message-inline">A sitemap that is half empty for a minute is no reason to wake you up. 0 tells you immediately.</span>
     </div>
 </fieldset>
-<fieldset>
+<style>
+    #sitemap-pages-work:not(:has(input[name="processor_config_check_urls"]:checked)) .sitemap-pages-options { display: none; }
+</style>
+<fieldset id="sitemap-pages-work">
     <legend>Do the pages work?</legend>
-    <div class="pure-control-group inline-radio">{{ render_field(form.processor_config_check_urls) }}</div>
     <div class="pure-control-group inline-radio">
-        {{ render_checkbox_field(form.processor_config_check_urls_plain) }}
+        {{ render_checkbox_field(form.processor_config_check_urls) }}
         <span class="pure-form-message-inline">
-            * This may result in 403/access denied, and/or you should whitelist the IP in your Cloudflare WAF.<br>
-            Switch it off to open the pages with the fetch method of this watch, such as Chrome, see the <i>Request</i> tab. A browser needs several
-            seconds for each page, so it takes a lot longer. The proxy of this watch is always used.
+            <strong>Off: only robots.txt and the sitemaps are read, no page of the site is ever opened.</strong><br>
+            On: the pages in the sitemap are opened too, to tell you which ones are not found (404), have an error or go somewhere else.
         </span>
     </div>
-    <div class="pure-control-group">
-        {{ render_field(form.processor_config_check_urls_max) }}
-        <span class="pure-form-message-inline">
-            Off by default. Opening many pages in a short time can get changedetection.io blocked by Cloudflare or another bot protection, and then the
-            sitemap can't be read either. New and removed pages are enough to find most problems. If it is your own site, allow the address of your
-            changedetection.io in the firewall before you check more.<br>
-            What is left goes on by itself about a minute later, until all had their turn. It never has more pages open at the same time than
-            changedetection.io has workers (<i>Settings</i>). With 200 in one go, 50,000 pages take about 7 hours.
-        </span>
-    </div>
-    <div class="pure-control-group inline-radio">
-        {{ render_field(form.processor_config_check_urls_report) }}
-        <span class="pure-form-message-inline">Every report is a notification, so on a large site choose the second one to get only one. When the sitemap changes there is a report anyway, and what was
-            found until then is in it.</span>
+    <div class="sitemap-pages-options">
+        <div class="pure-control-group">
+            <span class="pure-form-message-inline">
+                <strong>Is it your own site?</strong> Then first allow the IP address of your changedetection.io in its firewall, such as the Cloudflare WAF.
+                Opening many pages in a short time can get it blocked, and then the sitemap can't be read either.
+                If the site blocks us, we wait an hour before we try again.
+            </span>
+        </div>
+        <div class="pure-control-group inline-radio">
+            {{ render_field(form.processor_config_check_urls_which) }}
+            <span class="pure-form-message-inline">New and removed pages are enough to find most problems.</span>
+        </div>
+        <div class="pure-control-group inline-radio">
+            {{ render_checkbox_field(form.processor_config_check_urls_plain) }}
+            <span class="pure-form-message-inline">
+                * This may result in 403/access denied, and/or you should whitelist the IP in your Cloudflare WAF.<br>
+                Switch it off to open the pages with the fetch method of this watch, such as Chrome, see the <i>Request</i> tab. A browser needs several
+                seconds for each page, so it takes a lot longer. The proxy of this watch is always used.
+            </span>
+        </div>
+        <div class="pure-control-group">
+            {{ render_field(form.processor_config_check_urls_max) }}
+            <span class="pure-form-message-inline">
+                What is left goes on by itself about a minute later, until all had their turn. It never has more pages open at the same time than
+                changedetection.io has workers (<i>Settings</i>). With 200 in one go, 50,000 pages take about 7 to 10 hours.
+            </span>
+        </div>
+        <div class="pure-control-group inline-radio">
+            {{ render_field(form.processor_config_check_urls_report) }}
+            <span class="pure-form-message-inline">Every report is a notification, so on a large site choose the second one to get only one. When the sitemap
+                changes there is a report anyway, and what was found until then is in it.</span>
+        </div>
     </div>
 </fieldset>

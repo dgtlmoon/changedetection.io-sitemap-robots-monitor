@@ -30,8 +30,8 @@ class processor_settings_form(WatchEditForm):
     processor_config_track_problems = BooleanField(_l('Tell me when there is a new problem, or one is solved'), default=True)
     processor_config_track_lastmod = BooleanField(_l('Tell me when the "last modified" date of a page changes'), default=False)
     processor_config_confirm_drop_percent = number(_l('Check again first when more than this % of the pages is gone'), DEFAULTS['confirm_drop_percent'], 100)
-    processor_config_check_urls = RadioField(_l('Check that the pages work'), default=DEFAULTS['check_urls'], choices=[
-        ('off', _l('No')),
+    processor_config_check_urls = BooleanField(_l('Check that the pages work'), default=DEFAULTS['check_urls'])
+    processor_config_check_urls_which = RadioField(_l('Which pages'), default=DEFAULTS['check_urls_which'], choices=[
         ('changed', _l('Only new and removed pages')),
         ('rolling', _l('New and removed pages, then a few others at each check of the sitemap')),
         ('all', _l('All pages, once a day')),
@@ -44,7 +44,7 @@ class processor_settings_form(WatchEditForm):
     processor_config_check_urls_plain = BooleanField(_l('Use plain requests for checking pages?'), default=DEFAULTS['check_urls_plain'])
 
     def extra_tab_content(self):
-        return _l('Sitemap & robots.txt')
+        return _l('Sitemap & Robots.txt')
 
     def extra_form_template(self):
         # changedetection.io has the templates of all plugins and itself in one list, so the directory must be ours alone

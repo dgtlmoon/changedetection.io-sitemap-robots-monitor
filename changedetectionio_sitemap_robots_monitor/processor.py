@@ -108,7 +108,7 @@ class perform_site_check(text_difference_detection_processor):
 
     def _is_only_for_pages(self, previous, now):
         """The next batch of pages, that the scheduler sent because we asked for it. "Recheck" by a person always reads the sitemaps"""
-        return (previous and self.settings['check_urls'] != 'off' and 'scheduled_at' in (self.queued_metadata or {})
+        return (previous and settings.check_mode(self.settings) != 'off' and 'scheduled_at' in (self.queued_metadata or {})
                 and bool(status.get(self.watch).get('open')) and not previous.get('drop_seen')
                 and now - previous.get('read_on', 0) < status.normal_seconds(self.watch))
 
@@ -127,10 +127,10 @@ class perform_site_check(text_difference_detection_processor):
 
     def _tell_now(self, state, now):
         """Every report is a notification, so some want only one, when all pages had their turn"""
-        return self.settings['check_urls_report'] == 'batch' or not checks.seconds_to_next_batch(state, self.settings['check_urls'], None, now)
+        return self.settings['check_urls_report'] == 'batch' or not checks.seconds_to_next_batch(state, settings.check_mode(self.settings), None, now)
 
     async def _open_pages(self, site, new, changes, request_timeout, seconds_left, now):
-        state, mode = new['page_checks'], self.settings['check_urls']
+        state, mode = new['page_checks'], settings.check_mode(self.settings)
         if mode == 'off':
             new['page_checks'] = checks.new_state()
             return {'broken': [], 'works': [], 'gone': {}, 'opened': [], 'no_browser': None}
@@ -151,7 +151,7 @@ class perform_site_check(text_difference_detection_processor):
         if state['round'] and state['blocked_until'] <= time.time():
             before = self.site.opened_since(state['round']) if self.site else 0
             text += f", {min(before + len(found['opened']), new['total']):,} of them checked"
-        self._status = (text, checks.seconds_to_next_batch(state, self.settings['check_urls'], found['no_browser'], time.time()) or 0)
+        self._status = (text, checks.seconds_to_next_batch(state, settings.check_mode(self.settings), found['no_browser'], time.time()) or 0)
 
     @staticmethod
     def _summary(new, broken, page_checks, no_browser=None):

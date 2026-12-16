@@ -30,10 +30,11 @@ def register_processor():
 def processor_for_url(url, datastore):
     """When somebody adds .../sitemap.xml or .../robots.txt this is what they want. "source:" in front of it is for who wants only the text"""
     try:
-        parts = urlsplit(url)
+        # Typed without http://, then "localhost:8080/" would have "localhost" as its scheme
+        parts = urlsplit(url if '://' in url or url.lower().startswith('source:') else f'http://{url}')
     except ValueError:
         return None
-    if parts.scheme.lower() in ('', 'http', 'https') and SUITS_US.fullmatch(parts.path.rpartition('/')[2]):
+    if parts.scheme.lower() in ('http', 'https') and SUITS_US.fullmatch(parts.path.rpartition('/')[2]):
         return PROCESSOR_NAME
 
 
